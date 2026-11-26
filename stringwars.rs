@@ -34,7 +34,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use stringtape::BytesCowsAuto;
-use stringzilla::sz::{Capabilities, Stream};
+use stringzilla::{Capabilities, Stream};
 
 /// Reads `name`, or `None` when it is unset or empty.
 pub fn env_text(name: &str) -> Option<String> {
@@ -274,14 +274,14 @@ pub fn install_panic_hook() {
 
 /// Prints the version line, then the CPU capabilities every call dispatches on as "- This machine:".
 pub fn print_machine() {
-    let version = stringzilla::sz::version();
+    let version = stringzilla::version();
     println!(
         "StringZilla {}.{}.{}",
         version.major, version.minor, version.patch
     );
     println!(
         "- This machine: {}",
-        stringzilla::sz::Capabilities::cpu_enabled()
+        stringzilla::Capabilities::cpu_enabled()
     );
 }
 

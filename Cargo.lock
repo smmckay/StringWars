@@ -1521,6 +1521,7 @@ checksum = "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
 [[package]]
 name = "forkunion"
 version = "4.0.0-rc.1"
+source = "git+https://github.com/ashvardanian/ForkUnion#ce67be6511ce8cfc4b139b3e7266ec0e5edc372c"
 dependencies = [
  "cmake",
 ]
@@ -5045,6 +5046,7 @@ dependencies = [
 [[package]]
 name = "stringzilla"
 version = "6.0.0-rc.1"
+source = "git+https://github.com/ashvardanian/StringZilla#ff22abca2e1f271f37bd8cb10174bc9dd37ed4e7"
 dependencies = [
  "cmake",
 ]

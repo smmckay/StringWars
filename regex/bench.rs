@@ -29,7 +29,7 @@ use std::process::ExitCode;
 
 use aho_corasick::{AhoCorasick, MatchKind};
 use regex::bytes::{Captures, RegexBuilder, RegexSetBuilder};
-use stringzilla::sz::{
+use stringzilla::{
     Capabilities, CaseSensitivity, Match, RegexEngine, Status, Stream, Strings, StringsView,
     UnifiedAllocator,
 };

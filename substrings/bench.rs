@@ -38,7 +38,7 @@ use daachorse::{
     DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind as DoubleArrayMatchKind,
 };
 use regex::bytes::RegexBuilder;
-use stringzilla::sz::{
+use stringzilla::{
     Bm25Params, Capabilities, CaseSensitivity, Match, Status, Stream, Strings, StringsView,
     SubstringsEngine, SubstringsOverlapPolicy, UnifiedAllocator, SUBSTRINGS_HOT_STATES_AUTO,
     SUBSTRINGS_MATCHES_BUDGET_AUTO,

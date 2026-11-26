@@ -29,7 +29,7 @@ use std::process::ExitCode;
 
 use jsonpath_rust::JsonPath as _;
 use simd_json::prelude::*;
-use stringzilla::sz::{
+use stringzilla::{
     Capabilities, Match, Status, Stream, Strings, StringsView, SubdocumentsEngine,
     SubdocumentsFormat, UnifiedAllocator,
 };

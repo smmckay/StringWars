@@ -26,7 +26,7 @@ use stringtape::{BytesTape, BytesTapeView, CharsTapeView};
 
 use bio::alignment::{distance as bio_distance, pairwise::Aligner};
 use rapidfuzz::distance::levenshtein;
-use stringzilla::sz::{
+use stringzilla::{
     Capabilities, LevenshteinEngine, LevenshteinSymbol, Stream, Strings, StringsView,
     UnifiedAllocator,
 };
@@ -280,7 +280,7 @@ fn perform_uniform_benchmarks(
         let mut distances = vec![0usize; baseline_side * baseline_side];
         expect_ok(cpu.scope(|scope| {
             let candidates = StringsView::from_slices(&candidates);
-            engine.distances(scope, candidates, &mut distances, baseline_side)
+            engine.distances(scope, candidates, None, &mut distances, baseline_side)
         }));
         let pair = |index: usize| (&chars_view[index], &chars_view[baseline_side + index]);
         assert!(
@@ -323,7 +323,7 @@ fn perform_uniform_benchmarks(
             let mut distances = vec![0usize; side * side];
             measure(settings, &name, MeasureSpec::new(Unit::Cups, work(side)), || {
                 let candidates = StringsView::from_slices(&candidates);
-                expect_ok(cpu.scope(|scope| engine.distances(scope, candidates, &mut distances, side)));
+                expect_ok(cpu.scope(|scope| engine.distances(scope, candidates, None, &mut distances, side)));
             });
         }
 
@@ -346,7 +346,7 @@ fn perform_uniform_benchmarks(
                 |(stream, engine, distances), _| {
                     if let Some(engine) = engine {
                         let candidates = StringsView::from_slices(&candidates);
-                        expect_ok(stream.scope(|scope| engine.distances(scope, candidates, distances, side)));
+                        expect_ok(stream.scope(|scope| engine.distances(scope, candidates, None, distances, side)));
                     }
                 },
             );
@@ -378,7 +378,7 @@ fn perform_uniform_benchmarks(
             let mut distances = Vec::new_in(unified);
             distances.resize(side * side, 0usize);
             let first_round = stream.scope(|scope| {
-                engine.distances(scope, device_candidates.view(), &mut distances, side)
+                engine.distances(scope, device_candidates.view(), None, &mut distances, side)
             });
             if let Err(error) = first_round {
                 note_unavailable(&name, &error.to_string());
@@ -387,14 +387,14 @@ fn perform_uniform_benchmarks(
             let mut host = expect_ok(LevenshteinEngine::new(&queries, symbol, &cpu));
             let mut expected = vec![0usize; side * side];
             let host_candidates = StringsView::from_slices(&candidates);
-            expect_ok(cpu.scope(|scope| host.distances(scope, host_candidates, &mut expected, side)));
+            expect_ok(cpu.scope(|scope| host.distances(scope, host_candidates, None, &mut expected, side)));
             assert!(
                 distances[..] == expected[..],
                 "{name} disagrees with the host engine on its first round"
             );
             measure(settings, &name, MeasureSpec::new(Unit::Cups, work(side)), || {
                 let candidates = device_candidates.view();
-                expect_ok(stream.scope(|scope| engine.distances(scope, candidates, &mut distances, side)));
+                expect_ok(stream.scope(|scope| engine.distances(scope, candidates, None, &mut distances, side)));
             });
         }
     }

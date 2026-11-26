@@ -16,8 +16,8 @@ use arrow::array::{AsArray, BinaryArray, UInt8Array};
 use arrow::compute::take;
 use arrow::datatypes::UInt8Type;
 use rand::{Rng, SeedableRng};
-use stringzilla::sz;
-use stringzilla::sz::{Capabilities, Stream, Strings, StringsView};
+use stringzilla as sz;
+use stringzilla::{Capabilities, Stream, Strings, StringsView};
 use zeroize::Zeroize;
 
 use stringwars::{

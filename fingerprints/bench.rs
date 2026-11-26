@@ -15,7 +15,7 @@ STRINGWARS_DATASET=README.md cargo bench --features bench_fingerprints --bench b
 use std::collections::HashSet;
 use std::process::ExitCode;
 
-use stringzilla::sz::{
+use stringzilla::{
     Capabilities, OverlapEngine, Stream, Strings, StringsView, UnifiedAllocator,
 };
 
@@ -55,7 +55,7 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
             let candidates = StringsView::from_slices(documents);
             expect_ok(cpu.scope(|scope| {
-                engine.scores(scope, candidates, &mut scores, query_stride, candidate_stride)
+                engine.scores(scope, candidates, None, &mut scores, query_stride, candidate_stride)
             }));
         });
     }
@@ -78,7 +78,7 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
             let query_stride = candidates.len() * widths;
             let view = StringsView::from_slices(&documents[candidates.clone()]);
             expect_ok(stream.scope(|scope| {
-                engine.scores(scope, view, scores, query_stride.max(widths), widths)
+                engine.scores(scope, view, None, scores, query_stride.max(widths), widths)
             }));
         },
     );
@@ -109,13 +109,13 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         let mut scores = Vec::new_in(unified);
         scores.resize(queries.len() * query_stride, 0f32);
         expect_ok(stream.scope(|scope| {
-            engine.scores(scope, candidates.view(), &mut scores, query_stride, candidate_stride)
+            engine.scores(scope, candidates.view(), None, &mut scores, query_stride, candidate_stride)
         }));
         let mut host = expect_ok(OverlapEngine::new(queries, &NGRAM_WIDTHS, 0, &cpu));
         let mut expected = vec![0f32; queries.len() * query_stride];
         let host_candidates = StringsView::from_slices(documents);
         expect_ok(cpu.scope(|scope| {
-            host.scores(scope, host_candidates, &mut expected, query_stride, candidate_stride)
+            host.scores(scope, host_candidates, None, &mut expected, query_stride, candidate_stride)
         }));
         assert!(
             scores.iter().zip(expected.iter()).all(|(device, host)| (device - host).abs() <= 1e-4),
@@ -124,7 +124,7 @@ fn bench_overlap(settings: &Settings, documents: &[&[u8]], total_bytes: Bytes) {
         measure(settings, &name, MeasureSpec::new(Unit::Bytes, work), || {
             let view = candidates.view();
             expect_ok(stream.scope(|scope| {
-                engine.scores(scope, view, &mut scores, query_stride, candidate_stride)
+                engine.scores(scope, view, None, &mut scores, query_stride, candidate_stride)
             }));
         });
     }
