@@ -1,7 +1,7 @@
 #![doc = r#"# StringWars: Encryption
 
-AEAD benchmarks: key generation, encryption and decryption across ring, OpenSSL, libsodium
-and StringZilla.
+AEAD benchmarks: key generation, encryption and decryption across ring, OpenSSL, libsodium,
+RustCrypto's pure-Rust `chacha20poly1305` and StringZilla.
 
 StringZilla also contributes an AES-256-CTR row. Counter mode is unauthenticated, so it is not
 comparable to the AEAD rows on security, only on what the cipher costs without a tag to accumulate.
@@ -21,6 +21,9 @@ STRINGWARS_DATASET=README.md cargo bench --features bench_encryption --bench ben
 use std::hint::black_box;
 use std::process::ExitCode;
 
+use chacha20poly1305::aead::inout::InOutBuf;
+use chacha20poly1305::aead::{AeadCore, Nonce, Tag};
+use chacha20poly1305::{AeadInOut, ChaCha20Poly1305, KeyInit, XChaCha20Poly1305};
 use openssl::symm::{Cipher, Crypter, Mode};
 use stringtape::BytesCowsAuto;
 use stringzilla::{Aes256CtrKey, Aes256GcmKey, AES256_NONCE_LENGTH};
@@ -82,6 +85,77 @@ fn next_sodium_xchacha20_nonce(
 ) -> sodiumoxide::crypto::aead::xchacha20poly1305_ietf::Nonce {
     *counter = counter.wrapping_add(1);
     sodium_xchacha20_nonce_at(*counter - 1)
+}
+
+/// The RustCrypto nonce for a given token, laid out like [`nonce_bytes`] for either nonce width.
+fn rustcrypto_nonce_at<A: AeadCore>(index: u64) -> Nonce<A> {
+    let mut nonce = Nonce::<A>::default();
+    nonce[..8].copy_from_slice(&index.to_le_bytes());
+    nonce
+}
+
+/// Times RustCrypto's key setup from an all-zero 32-byte key.
+fn bench_rustcrypto_keygen<A: KeyInit>(settings: &Settings, name: &str) {
+    measure(
+        settings,
+        name,
+        MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(Bytes(32))),
+        || {
+            let key = A::new(&Default::default());
+            let _ = black_box(key);
+        },
+    );
+}
+
+/// Times RustCrypto sealing each token out of place into a reused buffer, its tag detached.
+fn bench_rustcrypto_encryption<A: AeadInOut + KeyInit>(
+    settings: &Settings,
+    name: &str,
+    slices: &[&[u8]],
+    pass_work: WorkUnits,
+) {
+    let cipher = A::new(&Default::default());
+    let longest_token = slices.iter().map(|token| token.len()).max().unwrap_or(0);
+    let mut sealed = vec![0u8; longest_token];
+    measure(settings, name, MeasureSpec::new(Unit::Bytes, pass_work), || {
+        for (index, token) in slices.iter().enumerate() {
+            let nonce = rustcrypto_nonce_at::<A>(index as u64);
+            let buffer = expect_ok(InOutBuf::new(token, &mut sealed[..token.len()]));
+            black_box(expect_ok(cipher.encrypt_inout_detached(&nonce, &[], buffer)));
+        }
+    });
+}
+
+/// Times RustCrypto verifying and opening each token out of place, sealed by the same crate
+/// before the timed loop.
+fn bench_rustcrypto_decryption<A: AeadInOut + KeyInit>(
+    settings: &Settings,
+    name: &str,
+    tokens: &BytesCowsAuto,
+    pass_work: WorkUnits,
+) {
+    let cipher = A::new(&Default::default());
+    let sealed: Vec<(Vec<u8>, Tag<A>)> = tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let nonce = rustcrypto_nonce_at::<A>(index as u64);
+            let mut ciphertext = vec![0u8; token.len()];
+            let buffer = expect_ok(InOutBuf::new(token, &mut ciphertext));
+            let tag = expect_ok(cipher.encrypt_inout_detached(&nonce, &[], buffer));
+            (ciphertext, tag)
+        })
+        .collect();
+    let longest_token = sealed.iter().map(|(ciphertext, _)| ciphertext.len()).max().unwrap_or(0);
+    let mut plaintext = vec![0u8; longest_token];
+    measure(settings, name, MeasureSpec::new(Unit::Bytes, pass_work), || {
+        for (index, (ciphertext, tag)) in sealed.iter().enumerate() {
+            let nonce = rustcrypto_nonce_at::<A>(index as u64);
+            let buffer = expect_ok(InOutBuf::new(ciphertext, &mut plaintext[..ciphertext.len()]));
+            expect_ok(cipher.decrypt_inout_detached(&nonce, &[], buffer, tag));
+            black_box(&plaintext);
+        }
+    });
 }
 
 /// Seals `plaintext` into `out`, writing the detached tag, and returns the ciphertext length.
@@ -235,6 +309,9 @@ fn bench_key_generation(settings: &Settings) {
             },
         );
     }
+
+    bench_rustcrypto_keygen::<ChaCha20Poly1305>(settings, "keygen/rustcrypto::chacha20poly1305");
+    bench_rustcrypto_keygen::<XChaCha20Poly1305>(settings, "keygen/rustcrypto::xchacha20poly1305");
 }
 
 /// Benchmarks AEAD encryption (encrypt + authenticate). Each variant encrypts one token per call
@@ -439,6 +516,19 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
             },
         );
     }
+
+    bench_rustcrypto_encryption::<ChaCha20Poly1305>(
+        settings,
+        "encryption/rustcrypto::chacha20poly1305",
+        &slices,
+        pass_work,
+    );
+    bench_rustcrypto_encryption::<XChaCha20Poly1305>(
+        settings,
+        "encryption/rustcrypto::xchacha20poly1305",
+        &slices,
+        pass_work,
+    );
 }
 
 /// Benchmarks AEAD decryption (verify + decrypt). Pre-encrypts every token once before the timed
@@ -751,6 +841,19 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             },
         );
     }
+
+    bench_rustcrypto_decryption::<ChaCha20Poly1305>(
+        settings,
+        "decryption/rustcrypto::chacha20poly1305",
+        tokens,
+        decrypt_pass_work,
+    );
+    bench_rustcrypto_decryption::<XChaCha20Poly1305>(
+        settings,
+        "decryption/rustcrypto::xchacha20poly1305",
+        tokens,
+        decrypt_pass_work,
+    );
 }
 
 fn main() -> ExitCode {

@@ -5,7 +5,7 @@ Benchmarks for encryption and decryption operations across Rust and Python imple
 ## Overview
 
 These benchmarks compare ChaCha20-Poly1305 and AES-256-GCM AEAD throughput across different libraries.
-Rust covers `ring`, `openssl`, `libsodium`, and `stringzilla`; Python covers `cryptography` (OpenSSL backend), `pynacl` (libsodium), `pycryptodome`, and `stringzilla`.
+Rust covers `ring`, `openssl`, `libsodium`, RustCrypto's pure-Rust `chacha20poly1305`, and `stringzilla`; Python covers `cryptography` (OpenSSL backend), `pynacl` (libsodium), `pycryptodome`, and `stringzilla`.
 The `cryptography` and `ring`/`openssl` paths reach the same OpenSSL/AES-NI kernels, while `pycryptodome` pays a large per-message Python-object overhead that dominates on short lines.
 
 Each Rust row seals and opens into a buffer sized before the timed loop, so the rows price the cipher rather than the allocator.
@@ -19,7 +19,7 @@ Alternatives are restricted to the same cipher: AES-256-GCM rows race `ring::aes
 
 The `new` rows expand a 32-byte key, which is per-connection work rather than per-message, but at 100-byte lines it is a large share of the call.
 StringZilla's GCM key derives eight Galois hash powers beyond the round-key schedule its CTR key stops at, which is the whole distance between those two rows.
-`libsodium` only copies 32 bytes there, deferring expansion to the first message, so it is not an alternative.
+`libsodium` and RustCrypto only copy 32 bytes there, deferring expansion to the first message, so they are not alternatives.
 
 Every table reports single-core throughput in bytes per second, on lines of about 100 and about 1,000 bytes.
 Speedup is StringZilla's speed over the alternative's, `–` marks a row without an alternative, `✗` a result that failed its check, and `⋯` an alternative not benchmarked on that chip.

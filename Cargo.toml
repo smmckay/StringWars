@@ -39,6 +39,7 @@ bench_encryption = [
   "ring",        # Mozilla's AES-GCM, ChaCha20-Poly1305
   "openssl",     # OpenSSL's AES-GCM, ChaCha20-Poly1305
   "sodiumoxide", # SodiumOxide's ChaCha20-Poly1305
+  "chacha20poly1305", # RustCrypto's pure-Rust ChaCha20-Poly1305, XChaCha20-Poly1305
   "getrandom",   # OS random for key generation
   "rand",        # Random number generation for keys
 ]
@@ -250,6 +251,11 @@ version = "0.10.81"
 [dependencies.sodiumoxide]
 optional = true
 version = "0.2"
+
+[dependencies.chacha20poly1305]
+default-features = false
+optional = true
+version = "0.11"
 
 [dependencies.toml]
 version = "0.8"
