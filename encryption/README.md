@@ -5,7 +5,7 @@ Benchmarks for encryption and decryption operations across Rust and Python imple
 ## Overview
 
 These benchmarks compare ChaCha20-Poly1305 and AES-256-GCM AEAD throughput across different libraries.
-Rust covers `ring`, `openssl`, `libsodium`, RustCrypto's pure-Rust `chacha20poly1305`, and `stringzilla`; Python covers `cryptography` (OpenSSL backend), `pynacl` (libsodium), `pycryptodome`, and `stringzilla`.
+Rust covers `ring`, `aws-lc-rs`, `openssl`, `libsodium`, RustCrypto's pure-Rust `chacha20poly1305`, and `stringzilla`; Python covers `cryptography` (OpenSSL backend), `pynacl` (libsodium), `pycryptodome`, and `stringzilla`.
 The `cryptography` and `ring`/`openssl` paths reach the same OpenSSL/AES-NI kernels, while `pycryptodome` pays a large per-message Python-object overhead that dominates on short lines.
 
 Each Rust row seals and opens into a buffer sized before the timed loop, so the rows price the cipher rather than the allocator.

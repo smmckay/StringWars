@@ -19,7 +19,7 @@ So, to accelerate the development of the [`StringZilla`](https://github.com/ashv
 - [`aho_corasick`](https://github.com/BurntSushi/aho-corasick) and [`regex`](https://github.com/rust-lang/regex) for multi-pattern search.
 - [`arrow`](https://github.com/apache/arrow-rs) and [`polars`](https://github.com/pola-rs/polars) for collections and sorting.
 - [`icu`](https://github.com/unicode-org/icu4x) for Unicode processing.
-- [`ring`](https://github.com/briansmith/ring), [`sodiumoxide`](https://github.com/sodiumoxide/sodiumoxide), and [`chacha20poly1305`](https://github.com/RustCrypto/AEADs/tree/master/chacha20poly1305) for encryption.
+- [`ring`](https://github.com/briansmith/ring), [`aws-lc-rs`](https://github.com/aws/aws-lc-rs), [`sodiumoxide`](https://github.com/sodiumoxide/sodiumoxide), and [`chacha20poly1305`](https://github.com/RustCrypto/AEADs/tree/master/chacha20poly1305) for encryption.
 
 Of course, the functionality of the projects is different, as are the APIs and the usage patterns.
 So, I focus on the workloads for which StringZilla was designed and compare the throughput of the core operations.

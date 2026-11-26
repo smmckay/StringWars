@@ -1,7 +1,7 @@
 #![doc = r#"# StringWars: Encryption
 
-AEAD benchmarks: key generation, encryption and decryption across ring, OpenSSL, libsodium,
-RustCrypto's pure-Rust `chacha20poly1305` and StringZilla.
+AEAD benchmarks: key generation, encryption and decryption across ring, AWS-LC, OpenSSL,
+libsodium, RustCrypto's pure-Rust `chacha20poly1305` and StringZilla.
 
 StringZilla also contributes an AES-256-CTR row. Counter mode is unauthenticated, so it is not
 comparable to the AEAD rows on security, only on what the cipher costs without a tag to accumulate.
@@ -158,6 +158,16 @@ fn bench_rustcrypto_decryption<A: AeadInOut + KeyInit>(
     });
 }
 
+/// AWS-LC's ChaCha20-Poly1305 key, built through the `ring`-compatible API its rows mirror.
+fn aws_lc_chacha20_key() -> aws_lc_rs::aead::LessSafeKey {
+    use aws_lc_rs::aead::{LessSafeKey, UnboundKey, CHACHA20_POLY1305};
+    LessSafeKey::new(expect_ok(UnboundKey::new(&CHACHA20_POLY1305, &[0u8; 32])))
+}
+
+fn aws_lc_nonce_at(index: u64) -> aws_lc_rs::aead::Nonce {
+    aws_lc_rs::aead::Nonce::assume_unique_for_key(nonce_bytes(index))
+}
+
 /// Seals `plaintext` into `out`, writing the detached tag, and returns the ciphertext length.
 ///
 /// OpenSSL's `encrypt_aead`/`decrypt_aead` and libsodium's `seal`/`open` return an owned `Vec`
@@ -309,6 +319,19 @@ fn bench_key_generation(settings: &Settings) {
             },
         );
     }
+
+    measure(
+        settings,
+        "keygen/aws_lc_rs::chacha20poly1305",
+        MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(Bytes(32))),
+        || {
+            let key = aws_lc_rs::aead::UnboundKey::new(
+                &aws_lc_rs::aead::CHACHA20_POLY1305,
+                &[0u8; 32],
+            );
+            let _ = black_box(key);
+        },
+    );
 
     bench_rustcrypto_keygen::<ChaCha20Poly1305>(settings, "keygen/rustcrypto::chacha20poly1305");
     bench_rustcrypto_keygen::<XChaCha20Poly1305>(settings, "keygen/rustcrypto::xchacha20poly1305");
@@ -512,6 +535,30 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
                         &nonce,
                         &key,
                     ));
+                }
+            },
+        );
+    }
+
+    {
+        use aws_lc_rs::aead::{Aad, CHACHA20_POLY1305};
+
+        let key = aws_lc_chacha20_key();
+        let mut in_out = Vec::with_capacity(longest_token + CHACHA20_POLY1305.tag_len());
+        measure(
+            settings,
+            "encryption/aws_lc_rs::chacha20poly1305",
+            MeasureSpec::new(Unit::Bytes, pass_work),
+            || {
+                for (index, token) in slices.iter().enumerate() {
+                    in_out.clear();
+                    in_out.extend_from_slice(token);
+                    let nonce = aws_lc_nonce_at(index as u64);
+                    black_box(expect_ok(key.seal_in_place_append_tag(
+                        nonce,
+                        Aad::empty(),
+                        &mut in_out,
+                    )));
                 }
             },
         );
@@ -837,6 +884,37 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
                         &key_sodium_xchacha,
                     ));
                     black_box(&in_out);
+                }
+            },
+        );
+    }
+
+    {
+        use aws_lc_rs::aead::{Aad, CHACHA20_POLY1305};
+
+        let key = aws_lc_chacha20_key();
+        let sealed: Vec<Vec<u8>> = tokens
+            .iter()
+            .enumerate()
+            .map(|(index, token)| {
+                let mut in_out = Vec::with_capacity(token.len() + CHACHA20_POLY1305.tag_len());
+                in_out.extend_from_slice(token);
+                let nonce = aws_lc_nonce_at(index as u64);
+                expect_ok(key.seal_in_place_append_tag(nonce, Aad::empty(), &mut in_out));
+                in_out
+            })
+            .collect();
+        let mut in_out = Vec::with_capacity(sealed.iter().map(Vec::len).max().unwrap_or(0));
+        measure(
+            settings,
+            "decryption/aws_lc_rs::chacha20poly1305",
+            MeasureSpec::new(Unit::Bytes, decrypt_pass_work),
+            || {
+                for (index, blob) in sealed.iter().enumerate() {
+                    in_out.clear();
+                    in_out.extend_from_slice(blob);
+                    let nonce = aws_lc_nonce_at(index as u64);
+                    black_box(expect_ok(key.open_in_place(nonce, Aad::empty(), &mut in_out)));
                 }
             },
         );
