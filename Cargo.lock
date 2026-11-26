@@ -1802,6 +1802,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
+name = "graviola"
+version = "0.4.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc0377ccc5ef095424121430046e475cf06658e23475b1af526655cfad0b86b2"
+dependencies = [
+ "cfg-if 1.0.4",
+ "getrandom 0.4.3",
+]
+
+[[package]]
 name = "h2"
 version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5109,6 +5119,7 @@ dependencies = [
  "foldhash 0.2.0",
  "forkunion",
  "getrandom 0.3.4",
+ "graviola",
  "icu",
  "jsonpath-rust",
  "libc",

@@ -1,7 +1,9 @@
 #![doc = r#"# StringWars: Encryption
 
 AEAD benchmarks: key generation, encryption and decryption across ring, AWS-LC, OpenSSL,
-libsodium, RustCrypto's pure-Rust `chacha20poly1305` and StringZilla.
+libsodium, Graviola, RustCrypto's pure-Rust `chacha20poly1305` and StringZilla.
+
+Graviola ships its AEADs on x86-64 and AArch64 only, so its rows are compiled out elsewhere.
 
 StringZilla also contributes an AES-256-CTR row. Counter mode is unauthenticated, so it is not
 comparable to the AEAD rows on security, only on what the cipher costs without a tag to accumulate.
@@ -168,6 +170,80 @@ fn aws_lc_nonce_at(index: u64) -> aws_lc_rs::aead::Nonce {
     aws_lc_rs::aead::Nonce::assume_unique_for_key(nonce_bytes(index))
 }
 
+/// Times Graviola's ChaCha20-Poly1305 key setup, which keeps the 32 key bytes and expands nothing.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fn bench_graviola_keygen(settings: &Settings) {
+    use graviola::aead::ChaCha20Poly1305;
+
+    measure(
+        settings,
+        "keygen/graviola::chacha20poly1305",
+        MeasureSpec::new(Unit::Bytes, WorkUnits::bytes(Bytes(32))),
+        || {
+            let key = ChaCha20Poly1305::new([0u8; 32]);
+            let _ = black_box(key);
+        },
+    );
+}
+
+/// Times Graviola sealing each token in place in one reused buffer, its tag detached. Opening
+/// rows verify against tags sealed before the timed loop.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fn bench_graviola_encryption(settings: &Settings, tokens: &BytesCowsAuto, pass_work: WorkUnits) {
+    use graviola::aead::ChaCha20Poly1305;
+
+    let key = ChaCha20Poly1305::new([0u8; 32]);
+    let longest_token = tokens.iter().map(|token| token.len()).max().unwrap_or(0);
+    let mut in_out = vec![0u8; longest_token];
+    measure(
+        settings,
+        "encryption/graviola::chacha20poly1305",
+        MeasureSpec::new(Unit::Bytes, pass_work),
+        || {
+            for (index, token) in tokens.iter().enumerate() {
+                let in_out = &mut in_out[..token.len()];
+                in_out.copy_from_slice(token);
+                let mut tag = [0u8; 16];
+                key.encrypt(&nonce_bytes(index as u64), &[], in_out, &mut tag);
+                black_box(&tag);
+            }
+        },
+    );
+}
+
+/// Times Graviola verifying and opening each token in place in one reused buffer.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fn bench_graviola_decryption(settings: &Settings, tokens: &BytesCowsAuto, pass_work: WorkUnits) {
+    use graviola::aead::ChaCha20Poly1305;
+
+    let key = ChaCha20Poly1305::new([0u8; 32]);
+    let longest_token = tokens.iter().map(|token| token.len()).max().unwrap_or(0);
+    let mut in_out = vec![0u8; longest_token];
+    let sealed: Vec<(Vec<u8>, [u8; 16])> = tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let mut ciphertext = token.to_vec();
+            let mut tag = [0u8; 16];
+            key.encrypt(&nonce_bytes(index as u64), &[], &mut ciphertext, &mut tag);
+            (ciphertext, tag)
+        })
+        .collect();
+    measure(
+        settings,
+        "decryption/graviola::chacha20poly1305",
+        MeasureSpec::new(Unit::Bytes, pass_work),
+        || {
+            for (index, (ciphertext, tag)) in sealed.iter().enumerate() {
+                let in_out = &mut in_out[..ciphertext.len()];
+                in_out.copy_from_slice(ciphertext);
+                expect_ok(key.decrypt(&nonce_bytes(index as u64), &[], in_out, tag));
+                black_box(&in_out);
+            }
+        },
+    );
+}
+
 /// Seals `plaintext` into `out`, writing the detached tag, and returns the ciphertext length.
 ///
 /// OpenSSL's `encrypt_aead`/`decrypt_aead` and libsodium's `seal`/`open` return an owned `Vec`
@@ -332,6 +408,9 @@ fn bench_key_generation(settings: &Settings) {
             let _ = black_box(key);
         },
     );
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    bench_graviola_keygen(settings);
 
     bench_rustcrypto_keygen::<ChaCha20Poly1305>(settings, "keygen/rustcrypto::chacha20poly1305");
     bench_rustcrypto_keygen::<XChaCha20Poly1305>(settings, "keygen/rustcrypto::xchacha20poly1305");
@@ -563,6 +642,9 @@ fn bench_encryption(settings: &Settings, tokens: &BytesCowsAuto) {
             },
         );
     }
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    bench_graviola_encryption(settings, tokens, pass_work);
 
     bench_rustcrypto_encryption::<ChaCha20Poly1305>(
         settings,
@@ -919,6 +1001,9 @@ fn bench_decryption(settings: &Settings, tokens: &BytesCowsAuto) {
             },
         );
     }
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    bench_graviola_decryption(settings, tokens, decrypt_pass_work);
 
     bench_rustcrypto_decryption::<ChaCha20Poly1305>(
         settings,

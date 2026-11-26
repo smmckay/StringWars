@@ -41,6 +41,7 @@ bench_encryption = [
   "sodiumoxide", # SodiumOxide's ChaCha20-Poly1305
   "chacha20poly1305", # RustCrypto's pure-Rust ChaCha20-Poly1305, XChaCha20-Poly1305
   "aws-lc-rs",   # AWS-LC's ChaCha20-Poly1305, the default `rustls` backend
+  "graviola",    # Graviola's ChaCha20-Poly1305, pure Rust with hand-written x86-64 & Arm kernels
   "getrandom",   # OS random for key generation
   "rand",        # Random number generation for keys
 ]
@@ -256,6 +257,10 @@ version = "0.2"
 [dependencies.aws-lc-rs]
 optional = true
 version = "1.19"
+
+[dependencies.graviola]
+optional = true
+version = "0.4.5"
 
 [dependencies.chacha20poly1305]
 default-features = false
